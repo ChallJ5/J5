@@ -1,0 +1,151 @@
+local UIS = game:GetService("UserInputService")
+local TS = game:GetService("TweenService")
+local player = game:GetService("Players").LocalPlayer
+local pgui = player:WaitForChild("PlayerGui")
+
+-- Clean up old versions to prevent layering
+if pgui:FindFirstChild("J5_Master_System") then pgui.J5_Master_System:Destroy() end
+
+local sg = Instance.new("ScreenGui", pgui)
+sg.Name = "J5_Master_System"
+sg.ResetOnSpawn = false
+
+-----------------------------------------------------------
+-- 1. CROSSHAIR ENGINE
+-----------------------------------------------------------
+local crosshairContainer = Instance.new("Frame", sg)
+crosshairContainer.Size = UDim2.new(0, 100, 0, 100)
+crosshairContainer.Position = UDim2.new(0.5, -50, 0.5, -50)
+crosshairContainer.BackgroundTransparency = 1
+crosshairContainer.Visible = false
+
+local currentCColor = Color3.fromRGB(255, 255, 255)
+local currentSize = 20
+local currentStyle = "Standard"
+
+local function clearCH()
+    crosshairContainer:ClearAllChildren()
+end
+
+local function drawPart(size, pos)
+    local f = Instance.new("Frame", crosshairContainer)
+    f.Size = size
+    f.Position = pos
+    f.BackgroundColor3 = currentCColor
+    f.BorderSizePixel = 0
+    return f
+end
+
+local crosshairStyles = {
+    Standard = function()
+        clearCH()
+        drawPart(UDim2.new(0, 2, 0, currentSize), UDim2.new(0.5, -1, 0.5, -(currentSize/2)))
+        drawPart(UDim2.new(0, currentSize, 0, 2), UDim2.new(0.5, -(currentSize/2), 0.5, -1))
+    end,
+    Dot = function()
+        clearCH()
+        local d = drawPart(UDim2.new(0, 6, 0, 6), UDim2.new(0.5, -3, 0.5, -3))
+        Instance.new("UICorner", d).CornerRadius = UDim.new(1, 0)
+    end,
+    Gap = function()
+        clearCH()
+        local gap = 4
+        drawPart(UDim2.new(0, 2, 0, currentSize/2), UDim2.new(0.5, -1, 0.5, gap))
+        drawPart(UDim2.new(0, 2, 0, currentSize/2), UDim2.new(0.5, -1, 0.5, -(currentSize/2 + gap)))
+        drawPart(UDim2.new(0, currentSize/2, 0, 2), UDim2.new(0.5, gap, 0.5, -1))
+        drawPart(UDim2.new(0, currentSize/2, 0, 2), UDim2.new(0.5, -(currentSize/2 + gap), 0.5, -1))
+    end,
+    Shiftlock = function()
+        clearCH()
+        currentCColor = Color3.fromRGB(255, 255, 255)
+        local center = drawPart(UDim2.new(0, 4, 0, 4), UDim2.new(0.5, -2, 0.5, -2))
+        Instance.new("UICorner", center).CornerRadius = UDim.new(1, 0)
+        drawPart(UDim2.new(0, 2, 0, 2), UDim2.new(0.5, -1, 0.5, -8))
+        drawPart(UDim2.new(0, 2, 0, 2), UDim2.new(0.5, -1, 0.5, 6))
+        drawPart(UDim2.new(0, 2, 0, 2), UDim2.new(0.5, -8, 0.5, -1))
+        drawPart(UDim2.new(0, 2, 0, 2), UDim2.new(0.5, 6, 0.5, -1))
+    end
+}
+
+local function refreshCH()
+    if crosshairContainer.Visible then crosshairStyles[currentStyle]() end
+end
+
+-----------------------------------------------------------
+-- 2. MENU & DRAGGING
+-----------------------------------------------------------
+local m = Instance.new("Frame", sg)
+m.Size, m.Position, m.BackgroundColor3, m.Visible = UDim2.new(0, 480, 0, 320), UDim2.new(0.5, -240, 0.5, -160), Color3.fromRGB(15, 15, 15), false
+Instance.new("UICorner", m)
+
+local function makeDraggable(topBar, mainFrame)
+    local dragging, dragStart, startPos
+    topBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true; dragStart = input.Position; startPos = mainFrame.Position
+            input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+local top = Instance.new("Frame", m); top.Size, top.BackgroundColor3 = UDim2.new(1, 0, 0, 40), Color3.fromRGB(25, 25, 25); Instance.new("UICorner", top); makeDraggable(top, m)
+local xBtn = Instance.new("TextButton", top); xBtn.Size, xBtn.Position, xBtn.Text = UDim2.new(0, 35, 0, 35), UDim2.new(1, -40, 0, 2), "×"; xBtn.BackgroundColor3, xBtn.TextColor3, xBtn.Font, xBtn.TextSize = Color3.fromRGB(40, 40, 40), Color3.fromRGB(255, 255, 255), "GothamBold", 20; Instance.new("UICorner", xBtn)
+
+local side = Instance.new("Frame", m); side.Size, side.Position, side.BackgroundTransparency = UDim2.new(0, 120, 1, -50), UDim2.new(0, 10, 0, 50), 1; Instance.new("UIListLayout", side).Padding = UDim.new(0, 5)
+local pc_frame = Instance.new("Frame", m); pc_frame.Size, pc_frame.Position, pc_frame.BackgroundTransparency = UDim2.new(1, -150, 1, -60), UDim2.new(0, 140, 0, 50), 1
+
+local function createPage()
+    local p = Instance.new("ScrollingFrame", pc_frame); p.Size, p.BackgroundTransparency, p.Visible, p.ScrollBarThickness = UDim2.new(1, 0, 1, 0), 1, false, 0; Instance.new("UIListLayout", p).Padding = UDim.new(0, 8); return p
+end
+local pMain, pVis, pCross = createPage(), createPage(), createPage()
+
+local function addTab(name, p)
+    local b = Instance.new("TextButton", side); b.Size, b.Text, b.BackgroundColor3, b.TextColor3, b.Font = UDim2.new(1, 0, 0, 35), name, Color3.fromRGB(30, 30, 30), Color3.fromRGB(255, 255, 255), "GothamBold"; Instance.new("UICorner", b)
+    b.MouseButton1Click:Connect(function() pMain.Visible, pVis.Visible, pCross.Visible = false, false, false; p.Visible = true end)
+end
+addTab("Main", pMain); addTab("Visuals", pVis); addTab("Crosshair", pCross)
+
+local function addAction(parent, text, callback)
+    local b = Instance.new("TextButton", parent); b.Size, b.Text, b.BackgroundColor3, b.TextColor3, b.Font = UDim2.new(1, -10, 0, 35), text, Color3.fromRGB(35, 35, 35), Color3.fromRGB(255, 255, 255), "GothamBold"; Instance.new("UICorner", b); b.MouseButton1Click:Connect(callback); return b
+end
+
+addAction(pCross, "Toggle Crosshair (ON/OFF)", function() crosshairContainer.Visible = not crosshairContainer.Visible; refreshCH() end)
+addAction(pCross, "STYLE: SHIFTLOCK (PC)", function() currentStyle = "Shiftlock"; refreshCH() end)
+addAction(pCross, "Style: Standard", function() currentStyle = "Standard"; refreshCH() end)
+addAction(pCross, "Style: Dot", function() currentStyle = "Dot"; refreshCH() end)
+addAction(pCross, "Style: Gap", function() currentStyle = "Gap"; refreshCH() end)
+
+-----------------------------------------------------------
+-- 3. STARTUP LOGIC
+-----------------------------------------------------------
+local conf = Instance.new("Frame", m); conf.Size, conf.Visible, conf.ZIndex = UDim2.new(1,0,1,0), false, 2000; conf.BackgroundColor3, conf.BackgroundTransparency = Color3.new(0,0,0), 0.7
+local box = Instance.new("Frame", conf); box.Size, box.Position, box.BackgroundColor3 = UDim2.new(0,240,0,120), UDim2.new(0.5,-120,0.5,-60), Color3.fromRGB(25, 25, 25); Instance.new("UICorner", box)
+local pt = Instance.new("TextLabel", box); pt.Size, pt.Text, pt.TextColor3, pt.Font, pt.BackgroundTransparency = UDim2.new(1,0,0,50), "Are you sure?", Color3.new(1,1,1), "GothamBold", 1
+local function cb(n, c, xp)
+    local b = Instance.new("TextButton", box); b.Size, b.Position, b.Text, b.BackgroundColor3, b.TextColor3, b.Font = UDim2.new(0,90,0,35), UDim2.new(0,xp,1,-45), n, c, Color3.new(1,1,1), "GothamBold"; Instance.new("UICorner", b); return b
+end
+local yes, no = cb("Yes", Color3.fromRGB(180,40,40), 20), cb("No", Color3.fromRGB(60,60,60), 130)
+xBtn.MouseButton1Click:Connect(function() conf.Visible = true end)
+no.MouseButton1Click:Connect(function() conf.Visible = false end)
+yes.MouseButton1Click:Connect(function() m.Visible, conf.Visible = false, false end)
+
+task.spawn(function()
+    local lf = Instance.new("Frame", sg); lf.Size, lf.BackgroundColor3, lf.ZIndex = UDim2.new(1,0,1,0), Color3.fromRGB(8,8,8), 3000
+    local logo = Instance.new("TextLabel", lf); logo.Size, logo.Position, logo.Text, logo.TextColor3, logo.Font, logo.TextSize, logo.BackgroundTransparency = UDim2.new(0,300,0,100), UDim2.new(0.5,-150,0.4,-50), "J5 👑", Color3.new(1,1,1), "GothamBold", 80, 1
+    local bb = Instance.new("Frame", lf); bb.Size, bb.Position, bb.BackgroundColor3 = UDim2.new(0,350,0,8), UDim2.new(0.5,-175,0.65,0), Color3.fromRGB(30,30,30); Instance.new("UICorner", bb)
+    local bf = Instance.new("Frame", bb); bf.Size, bf.BackgroundColor3 = UDim2.new(0,0,1,0), Color3.fromRGB(0,150,255); Instance.new("UICorner", bf)
+    TS:Create(bf, TweenInfo.new(7, Enum.EasingStyle.Linear), {Size = UDim2.new(1,0,1,0)}):Play()
+    task.wait(7)
+    TS:Create(lf, TweenInfo.new(0.5), {BackgroundTransparency = 1}):Play()
+    TS:Create(logo, TweenInfo.new(0.5), {TextTransparency = 1}):Play()
+    task.wait(0.5); lf:Destroy()
+    m.Visible, pMain.Visible = true, true
+end)
+
+UIS.InputBegan:Connect(function(i, g) if not g and i.KeyCode == Enum.KeyCode.RightShift then m.Visible = not m.Visible end end)
